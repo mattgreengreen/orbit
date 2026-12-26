@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit cycle tracker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--standalone-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffd24a">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#3a1226">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!--/standalone-->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="banner" id="notice" hidden><div class="wrap"><p></p><button type="button"></button></div></div>
+<main id="view"></main>
+<nav aria-label="Sections" hidden><div>
+<a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-20 12 12)"/><circle cx="19" cy="7" r="2.4" fill="currentColor"/></svg>Today</a>
+<a href="#calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M8 3v4M16 3v4"/></svg>Calendar</a>
+<a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h15M4 12h10M4 18h13"/></svg>History</a>
+<a href="#data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg>Data</a>
+</div></nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="engine.js"></script>
+<script src="hogs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
