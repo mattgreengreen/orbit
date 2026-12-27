@@ -154,6 +154,25 @@ function bleedingCard(e, d) {
   if (ask) return `<h2>When did your period end?</h2><p>You logged ${ask.start === ask.end ? short(ask.start) : range(ask.start, ask.end)}. Pick the last day and Orbit fills in the days between.</p><div class="chips">${Array.from({ length: Math.min(ask.gap, 9) }, (_, i) => `<button type="button" data-ended="${ask.end + i}">${short(ask.end + i)}</button>`).join('')}<button type="button" data-still>Still going</button></div>`;
   return `<h2>${e.state === 'ahead' ? 'Log your period' : 'Has your period started?'}</h2><div class="btns"><button class="btn main" type="button" data-started>It started today</button><button class="btn" type="button" data-markdays>It started earlier</button></div>`;
 }
+/* Say it in words: say.js reads the sentence, and she sees what it understood before adding it. */
+let draft = '';
+const heard = () => Say.read(draft, { today, custom: data.custom, period: O.periods(data, today).at(-1) });
+const heardTags = x => [x.flow && { spotting: 'Spotting', unsure: 'Period' }[x.flow] || x.flow && `${FLOW_LABEL[x.flow]} bleeding`, ...x.symptoms, ...x.moods, x.discharge && `${x.discharge} discharge`, x.sex && `${x.sex} sex`, x.end && `Period ended ${short(x.end)}`].filter(Boolean);
+const dayName = n => n === today ? 'today' : n === today - 1 ? 'yesterday' : fmt(n, { weekday: 'short', day: 'numeric', month: 'short' });
+function sayPreview() {
+  const box = $('#say-preview'), list = draft.trim() ? heard() : [];
+  box.replaceChildren(...list.map(x => {
+    const row = document.createElement('div'), title = document.createElement('p'), tags = heardTags(x);
+    title.className = 'small'; title.textContent = `Adds to ${dayName(x.day)}:`; row.append(title);
+    if (tags.length) { const ul = document.createElement('ul'); tags.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.append(li); }); row.append(ul); }
+    if (x.note) { const p = document.createElement('p'); p.className = 'small'; p.textContent = `Note: “${x.note}”`; row.append(p); }
+    return row;
+  }));
+  if (list.some(x => x.flow && x.flow !== 'spotting') && O.periods(Say.apply(copyOf(), list), today).length > O.periods(data, today).length) {
+    const p = document.createElement('p'); p.className = 'small'; p.textContent = 'This starts a new period.'; box.append(p);
+  }
+  $('#say-add').hidden = !list.length;
+}
 function todayView() {
   const e = O.estimate(data, today), [head, sub] = words(e), d = data.days[O.toISO(today)] || {}, near = O.expect(data, today);
   const more = [d.flow === 'spotting' && 'spotting', d.discharge && `${d.discharge.toLowerCase()} discharge`, d.sex && `${d.sex.toLowerCase()} sex`, d.note && 'a note'].filter(Boolean);
@@ -166,12 +185,14 @@ function todayView() {
     else fert = `${today >= e.fertile.from ? 'You may be in your fertile days now. ' : ''}Estimated from ${range(e.fertile.from, e.fertile.to)}. Pregnancy is possible outside these dates too.`;
   }
   view.innerHTML = `<div class="field"><div class="wrap"><div class="split top"><p class="date">${long(today)}</p><button type="button" class="look" data-look aria-pressed="${punk()}" aria-label="Punk hedgehog look">${Hogs.hello()}</button></div>${sky(e)}${orbitKey(e)}<h1>${head}</h1><p>${sub}</p></div>${pal(e.last?.ongoing ? 'cozy' : { ahead: 'rock', due: 'snack', late: 'wait' }[e.state] || 'hello')}</div>
-  <section class="band wrap stack">${bleedingCard(e, d)}</section>
-  <section class="wrap stack" style="padding-bottom:28px"><h2>How do you feel?</h2><div class="chips" data-day="${today}">${O.quick(data, today).map(t => `<button type="button" data-set="${O.MOODS.includes(t) ? 'moods' : 'symptoms'}" data-v="${t}" aria-pressed="${on.includes(t)}">${t}</button>`).join('')}<button type="button" class="more" data-open="${today}">More…</button></div>${more.length ? `<p class="soft small">Also logged today: ${more.join(', ')}.</p>` : ''}</section>
+  <form class="band wrap stack" id="say" novalidate><label for="say-text"><h2>What’s going on today?</h2><small>Type it in your own words, or use the microphone on your keyboard.</small></label><textarea id="say-text" rows="2" maxlength="1000" enterkeyhint="done" autocapitalize="sentences" placeholder="bad cramps, light flow, exhausted"></textarea><div id="say-preview" role="status"></div><button class="btn main" id="say-add" hidden>Add</button></form>
+  <section class="wrap stack" style="padding-bottom:28px">${bleedingCard(e, d)}</section>
+  <section class="wrap stack" style="padding-bottom:28px"><h2>Or tap how you feel</h2><div class="chips" data-day="${today}">${O.quick(data, today).map(t => `<button type="button" data-set="${O.MOODS.includes(t) ? 'moods' : 'symptoms'}" data-v="${t}" aria-pressed="${on.includes(t)}">${t}</button>`).join('')}<button type="button" class="more" data-open="${today}">More…</button></div>${more.length ? `<p class="soft small">Also logged today: ${more.join(', ')}.</p>` : ''}</section>
   ${near.tags.length ? `<section class="wrap stack" style="padding-bottom:28px"><h2>Often around now for you</h2><div class="list">${near.tags.map(t => `<div class="split"><b>${t.name}</b><span class="soft">${t.n} of your last ${near.of} cycles</span></div>`).join('')}</div><p class="soft small">What you logged at this point in past cycles, looking 3 days ahead. This time may be different.</p></section>` : ''}
   ${fert ? `<section class="wrap stack" style="padding-bottom:28px"><h2>Fertile days</h2><p>${fert}</p><div><button class="btn" type="button" data-go="conception">Best timing for conception</button></div></section>` : ''}
   ${backupDue() ? `<section class="wrap stack" style="padding-bottom:28px"><h2>Keep your history safe</h2><p>${data.backupAt ? `Your last backup was ${short(O.toDay(data.backupAt))}.` : 'You have not saved a backup yet.'} If this phone is lost, a backup is the only way to get your logs back.</p><div class="btns"><button class="btn" type="button" data-export>Save a backup</button><button class="btn plain" type="button" data-later>Not now</button></div></section>` : ''}
   <p class="wrap soft small">${DISCLAIMER}</p>${parade()}`;
+  $('#say-text').value = draft; sayPreview();
 }
 // Once there is something worth losing, and at most every 30 days.
 function backupDue() {
@@ -349,7 +370,7 @@ function summaryText() {
 }
 
 function dataView() {
-  view.innerHTML = `<section class="band wrap stack" style="gap:30px"><div class="stack"><h1>Your data stays on this phone</h1><p>There is no account and Orbit sends nothing anywhere. That also means nobody can recover it for you: ${native ? 'uninstalling Orbit, clearing its storage' : "clearing this browser's data"}, or losing the phone, loses your history. Save a backup now and then.</p><p>Anyone who can unlock this phone can open Orbit.</p></div>
+  view.innerHTML = `<section class="band wrap stack" style="gap:30px"><div class="stack"><h1>Your data stays on this phone</h1><p>There is no account and Orbit sends nothing anywhere. That also means nobody can recover it for you: ${native ? 'uninstalling Orbit, clearing its storage' : "clearing this browser's data"}, or losing the phone, loses your history. Save a backup now and then.</p><p>Orbit reads what you type on this phone, with a word list. If you use your keyboard’s microphone, your keyboard app turns the speech into text, and its own privacy settings apply.</p><p>Anyone who can unlock this phone can open Orbit.</p></div>
   <div class="stack"><h2>Look</h2><div class="looks">${[['', 'Classic', '<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="60" rx="48" ry="27" transform="rotate(-20 60 60)" fill="none" stroke="#3b0a1e" stroke-width="5"/><circle cx="60" cy="60" r="15" fill="#3b0a1e"/><circle cx="101" cy="38" r="10" fill="#b8123f"/></svg>'], ['hog', 'Punk hedgehogs', Hogs.rock()]].map(([v, l, art]) => `<button type="button" data-setlook="${v}" aria-pressed="${(data.look || '') === v}"><span class="art ${v || 'classic'}">${art}</span>${l}</button>`).join('')}</div>${punk() ? '<p class="soft small">Tap any hedgehog for a boost. Tap one three times, fast.</p>' : ''}</div>
   <div class="stack"><h2>Backup</h2><div class="btns"><button class="btn main" type="button" data-export>Save a backup</button><button class="btn" type="button" data-pick>Restore a backup</button></div><input type="file" id="restore-file" accept=".json,application/json" hidden aria-label="Backup file"><p class="soft small">The backup is an ordinary file that anyone can read, so keep it somewhere private.</p></div>
   <div class="stack"><h2>Estimates</h2><label class="check" for="show-fertile"><span>Show estimated fertile days<br><small>Turn this off if you use hormonal birth control, since the estimate does not fit then.</small></span><input type="checkbox" id="show-fertile" ${data.showFertile ? 'checked' : ''}></label>
@@ -526,7 +547,10 @@ document.addEventListener('click', ev => {
 });
 sheet.addEventListener('click', ev => { if (ev.target === sheet) sheet.close(); });
 sheet.addEventListener('close', () => { openDay = null; const y = scrollY; if (data) render(); scrollTo(0, y); });
-document.addEventListener('input', ev => { if (ev.target.id === 'day-note') setDay(openDay, 'note', ev.target.value); });
+document.addEventListener('input', ev => { if (ev.target.id === 'day-note') setDay(openDay, 'note', ev.target.value); if (ev.target.id === 'say-text') { draft = ev.target.value; sayPreview(); } });
+// Lift the box to the top once the keyboard is up, so what Orbit understood isn't hidden behind it.
+document.addEventListener('focusin', ev => { if (ev.target.id === 'say-text') setTimeout(() => document.activeElement === ev.target && $('#say').scrollIntoView({ block: 'start' }), 300); });
+document.addEventListener('keydown', ev => { if (ev.target.id === 'say-text' && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $('#say').requestSubmit(); } });
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'restore-file' && el.files[0]) { restore(el.files[0]); el.value = ''; }
@@ -548,6 +572,12 @@ document.addEventListener('submit', ev => {
     data = O.empty(); data.usualCycle = cyc ? +cyc : null; data.usualPeriod = len ? +len : null;
     if (start) { const s = O.toDay(start); fill(s, Math.min(today, s + (len ? +len : 1) - 1)); }
     unreadable = null; save(); navigator.storage?.persist?.().catch(() => {}); render(); scrollTo(0, 0);
+  }
+  if (ev.target.id === 'say') {
+    const list = heard(); if (!list.length) return $('#say-text').focus();
+    const undo = copyOf(); Say.apply(data, list); draft = ''; $('#say-text').blur(); save(); keep();
+    const n = list.reduce((s, x) => s + heardTags(x).length, 0), where = list.length > 1 ? `${list.length} days` : dayName(list[0].day);
+    toast(n ? `Added to ${where}` : `Note added to ${where}`, undo);
   }
   if (ev.target.id === 'tag-form') {
     const name = $('#tag-name').value.trim().replace(/\s+/g, ' '), known = [...O.SYMPTOMS, ...O.MOODS, ...data.custom].find(x => x.toLowerCase() === name.toLowerCase());
